@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a1d24" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z' stroke='%237c8cff' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M12 2v9l8-4.5M12 11l-8-4.5M12 11v9' stroke='%237c8cff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Mobil 3D Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M12 2v9l8-4.5M12 11l-8-4.5M12 11v9" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Mobil 3D Studio</span>
+          <span class="brand-tag">Modelle • Dışa Aktar</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-undo" title="Geri al" aria-label="Geri al">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-redo" title="Yinele" aria-label="Yinele">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 019-9 9 9 0 016 2.3l3 2.7"/></svg>
+        </button>
+        <button class="btn-primary" id="btn-export-open">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 19h14"/></svg>
+          <span>Dışa Aktar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main workspace -->
+    <div class="workspace">
+      <!-- Viewport -->
+      <div class="viewport-wrap">
+        <div id="viewport" class="viewport">
+          <canvas id="three-canvas"></canvas>
+          <!-- Viewport overlay hints -->
+          <div class="viewport-hint" id="viewport-hint">
+            <span class="hint-desktop">Sol tık: döndür • Sağ tık: kaydır • Tekerlek: yakınlaştır</span>
+            <span class="hint-mobile">Tek parmak: döndür • İki parmak: kaydır/yakınlaştır</span>
+          </div>
+          <!-- Viewport quick tools -->
+          <div class="viewport-tools">
+            <button class="vtool" id="btn-reset-view" title="Görünümü sıfırla" aria-label="Görünümü sıfırla">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            </button>
+            <button class="vtool" id="btn-toggle-grid" title="Izgarayı aç/kapat" aria-label="Izgarayı aç/kapat">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+            </button>
+            <button class="vtool" id="btn-snap" title="Yüzeye hizala" aria-label="Yüzeye hizala">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="M7 7l10 10M17 7L7 17" opacity=".5"/></svg>
+            </button>
+          </div>
+          <!-- Selection info badge -->
+          <div class="selection-badge" id="selection-badge">
+            <span class="sel-dot"></span>
+            <span id="selection-name">Seçim yok</span>
+          </div>
+        </div>
+
+        <!-- Bottom object toolbar (mobile-friendly) -->
+        <div class="object-toolbar">
+          <div class="toolbar-section">
+            <span class="toolbar-label">Ekle</span>
+            <div class="toolbar-buttons">
+              <button class="tool-btn" data-add="box">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l7 4v8l-7 4-7-4V7l7-4z"/><path d="M12 3v8l7-4M12 11l-7-4"/></svg>
+                </span>
+                <span>Küp</span>
+              </button>
+              <button class="tool-btn" data-add="sphere">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3.5"/><path d="M12 4v16"/></svg>
+                </span>
+                <span>Küre</span>
+              </button>
+              <button class="tool-btn" data-add="cylinder">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><ellipse cx="12" cy="18" rx="7" ry="2.5" opacity=".5"/></svg>
+                </span>
+                <span>Silindir</span>
+              </button>
+              <button class="tool-btn" data-add="cone">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3L5 18c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5L12 3z"/><ellipse cx="12" cy="18" rx="7" ry="2.5" opacity=".5"/></svg>
+                </span>
+                <span>Koni</span>
+              </button>
+              <button class="tool-btn" data-add="torus">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="12" rx="8.5" ry="4.5"/><ellipse cx="12" cy="12" rx="3.5" ry="1.8"/><path d="M3.5 12c0-2.5 3.8-4.5 8.5-4.5s8.5 2 8.5 4.5" opacity=".5"/></svg>
+                </span>
+                <span>Torus</span>
+              </button>
+              <button class="tool-btn" data-add="plane">
+                <span class="tool-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 8v4l8 4 8-4V8" opacity=".6"/></svg>
+                </span>
+                <span>Düzlem</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side panel / properties -->
+      <aside class="panel" id="panel">
+        <div class="panel-handle" id="panel-handle">
+          <span class="panel-handle-bar"></span>
+        </div>
+
+        <div class="panel-tabs">
+          <button class="panel-tab active" data-tab="properties">Özellikler</button>
+          <button class="panel-tab" data-tab="objects">Nesneler</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- Properties tab -->
+          <div class="tab-content active" id="tab-properties">
+            <div class="empty-state" id="props-empty">
+              <div class="empty-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 4v8l-7 4-7-4V7l7-4z"/><path d="M12 11v8M12 11l7-4M12 11l-7-4"/></svg>
+              </div>
+              <p>Düzenlemek için bir nesne seçin veya yeni bir nesne ekleyin.</p>
+            </div>
+
+            <div class="props-form" id="props-form">
+              <div class="field-group">
+                <label class="field-label" for="prop-name">Nesne adı</label>
+                <input type="text" id="prop-name" class="field-input" placeholder="Nesne" />
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Konum (mm)</span>
+                </div>
+                <div class="field-row triple">
+                  <label class="mini-field"><span class="axis axis-x">X</span><input type="number" id="pos-x" step="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-y">Y</span><input type="number" id="pos-y" step="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-z">Z</span><input type="number" id="pos-z" step="1" class="field-input" /></label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Döndürme (°)</span>
+                </div>
+                <div class="field-row triple">
+                  <label class="mini-field"><span class="axis axis-x">X</span><input type="number" id="rot-x" step="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-y">Y</span><input type="number" id="rot-y" step="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-z">Z</span><input type="number" id="rot-z" step="1" class="field-input" /></label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Ölçek</span>
+                  <label class="lock-toggle" title="Orantılı ölçek">
+                    <input type="checkbox" id="scale-lock" checked />
+                    <span class="lock-icon" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 118 0v3"/></svg>
+                    </span>
+                    <span class="lock-text">Orantılı</span>
+                  </label>
+                </div>
+                <div class="field-row triple">
+                  <label class="mini-field"><span class="axis axis-x">X</span><input type="number" id="scale-x" step="0.1" min="0.01" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-y">Y</span><input type="number" id="scale-y" step="0.1" min="0.01" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-z">Z</span><input type="number" id="scale-z" step="0.1" min="0.01" class="field-input" /></label>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Boyutlar (mm)</span>
+                </div>
+                <div class="field-row triple" id="dims-row">
+                  <label class="mini-field"><span class="axis axis-x">W</span><input type="number" id="dim-x" step="1" min="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-y">H</span><input type="number" id="dim-y" step="1" min="1" class="field-input" /></label>
+                  <label class="mini-field"><span class="axis axis-z">D</span><input type="number" id="dim-z" step="1" min="1" class="field-input" /></label>
+                </div>
+                <p class="field-hint" id="dims-hint">Boyutlar, nesnenin temel ölçüsünü ve ölçeğini birlikte günceller.</p>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Renk</span>
+                  <span class="field-value" id="color-value">#7C8CFF</span>
+                </div>
+                <div class="color-row">
+                  <input type="color" id="prop-color" class="color-input" value="#7c8cff" />
+                  <div class="color-swatches" id="color-swatches">
+                    <button class="swatch" data-color="#7c8cff" style="--swatch:#7c8cff"></button>
+                    <button class="swatch" data-color="#f06a6a" style="--swatch:#f06a6a"></button>
+                    <button class="swatch" data-color="#f2a65a" style="--swatch:#f2a65a"></button>
+                    <button class="swatch" data-color="#6fdc8c" style="--swatch:#6fdc8c"></button>
+                    <button class="swatch" data-color="#4ecdc4" style="--swatch:#4ecdc4"></button>
+                    <button class="swatch" data-color="#e8e8ea" style="--swatch:#e8e8ea"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">İşlemler</span>
+                </div>
+                <div class="action-row">
+                  <button class="btn-secondary" id="btn-duplicate">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                    <span>Çoğalt</span>
+                  </button>
+                  <button class="btn-secondary" id="btn-center">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 5v2M12 17v2M5 12h2M17 12h2"/></svg>
+                    <span>Ortala</span>
+                  </button>
+                  <button class="btn-danger" id="btn-delete">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M7 7l1 12h8l1-12"/></svg>
+                    <span>Sil</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Objects tab -->
+          <div class="tab-content" id="tab-objects">
+            <div class="objects-header">
+              <span class="objects-count"><span id="objects-count">0</span> nesne</span>
+              <button class="btn-ghost small" id="btn-clear-all">Tümünü temizle</button>
+            </div>
+            <ul class="object-list" id="object-list">
+              <!-- items injected by JS -->
+            </ul>
+            <div class="empty-state small" id="objects-empty">
+              <p>Sahne boş. Başlamak için bir şekil ekleyin.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <div class="scene-stats">
+            <span id="stat-objects">0 nesne</span>
+            <span class="stat-sep">•</span>
+            <span id="stat-tris">0 üçgen</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-overlay" id="export-modal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="export-title">Dışa Aktar</h2>
+          <p class="modal-subtitle">Modelinizi 3D yazıcı veya başka uygulamalar için dışa aktarın.</p>
+        </div>
+        <button class="modal-close" id="btn-export-close" aria-label="Kapat">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="export-format-list" id="format-list">
+          <label class="format-option selected" data-format="stl">
+            <input type="radio" name="export-format" value="stl" checked />
+            <span class="format-radio" aria-hidden="true"></span>
+            <div class="format-info">
+              <div class="format-name-row">
+                <span class="format-name">STL</span>
+                <span class="format-ext">.stl</span>
+              </div>
+              <p class="format-desc">3D yazdırma için en yaygın format. Üçgen ağ geometrisini dışa aktarır.</p>
+            </div>
+            <span class="format-badge">Yaygın</span>
+          </label>
+
+          <label class="format-option" data-format="3mf">
+            <input type="radio" name="export-format" value="3mf" />
+            <span class="format-radio" aria-hidden="true"></span>
+            <div class="format-info">
+              <div class="format-name-row">
+                <span class="format-name">3MF</span>
+                <span class="format-ext">.3mf</span>
+              </div>
+              <p class="format-desc">Modern 3D üretim formatı. Geometriyi renk bilgisiyle birlikte paketler.</p>
+            </div>
+            <span class="format-badge">Önerilen</span>
+          </label>
+
+          <label class="format-option" data-format="obj">
+            <input type="radio" name="export-format" value="obj" />
+            <span class="format-radio" aria-hidden="true"></span>
+            <div class="format-info">
+              <div class="format-name-row">
+                <span class="format-name">OBJ</span>
+                <span class="format-ext">.obj</span>
+              </div>
+              <p class="format-desc">Birçok 3D düzenleyicide uyumlu, basit ve taşınabilir ağ formatı.</p>
+            </div>
+          </label>
+
+          <label class="format-option" data-format="glb">
+            <input type="radio" name="export-format" value="glb" />
+            <span class="format-radio" aria-hidden="true"></span>
+            <div class="format-info">
+              <div class="format-name-row">
+                <span class="format-name">GLB</span>
+                <span class="format-ext">.glb</span>
+              </div>
+              <p class="format-desc">Görselleştirme ve paylaşım için kompakt ikili glTF dosyası.</p>
+            </div>
+          </label>
+        </div>
+
+        <div class="export-options">
+          <label class="checkbox-row">
+            <input type="checkbox" id="export-selected-only" />
+            <span>Yalnızca seçili nesneyi dışa aktar</span>
+          </label>
+          <label class="checkbox-row" id="stl-binary-row">
+            <input type="checkbox" id="export-binary-stl" checked />
+            <span>STL için ikili (binary) format kullan (daha küçük dosya)</span>
+          </label>
+        </div>
+
+        <p class="export-note" id="export-note">Birimler milimetre (mm) olarak dışa aktarılır. Yazıcı dilimleyicinizde ölçeği "mm" olarak ayarlayın.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary-modal" id="btn-export-cancel">Vazgeç</button>
+        <button class="btn-primary-modal" id="btn-export-confirm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 19h14"/></svg>
+          <span>Dışa Aktar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
