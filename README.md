@@ -1,52 +1,100 @@
-# Mobil 3D Studio
+# Eco3D Studio
 
-Mobil tarayıcılarda çalışan, dokunmatik uyumlu bir 3D modelleme ve dışa aktarma uygulaması.
+Telefonunuzdan ve tabletinizden 3D modellemenizi sağlayan, dokunmatik öncelikli bir web uygulaması. Kurulum gerektirmez; tarayıcıda çalışır, projelerinizi kaydedebilir ve modellerinizi **STL**, **3MF**, **OBJ** veya **GLB** olarak dışa aktarabilirsiniz.
 
-## Özellikler
+**Canlı uygulama:** https://yecmel61.github.io/eco3d/
 
-- **3D temel şekiller:** Küp, küre, silindir, koni, torus ve düzlem ekleme
-- **Düzenleme:** Konum, döndürme, ölçek ve boyut (mm) düzenleme
-- **Sahne araçları:** Nesne seçme, çoğaltma, silme, zemine hizalama, görünürlük
-- **Görünüm:** Orbit kontrolleri (döndür/kaydır/yakınlaştır), ızgara aç/kapat, görünümü sıfırla
-- **Dışa aktarma:**
-  - **STL** (`.stl`) — 3D yazdırma için (ikili veya ASCII)
-  - **3MF** (`.3mf`) — renk bilgisiyle birlikte modern 3D üretim formatı
-  - **OBJ** (`.obj`) — yaygın ağ formatı
-  - **GLB** (`.glb`) — paylaşım/görüntüleme için ikili glTF
-- **Geri al / yinele** desteği
-- Mobil uyumlu arayüz (dokunmatik kontroller)
+## Öne çıkan özellikler
+
+### Modelleme
+- **Temel şekiller:** Küp, küre, silindir, koni, torus, düzlem, kapsül, piramit, dişli, yıldız, yay ve torus knot.
+- **Hareketli gizmo:** Taşıma, döndürme ve ölçekleme; 1 mm / 15° / 0.1 mıknatıs adımları.
+- **Hassas düzenleme:** Konum, döndürme, ölçek ve mm cinsinden boyut alanları.
+- **Çoğaltma ve dizi:** Nesneyi kopyalama, doğrusal dizi oluşturma (X/Y/Z aralığı ve adet).
+- **Aynalama:** Seçili nesneyi X, Y veya Z ekseninde aynalayarak yeni nesne oluşturma.
+- **Yerleştirme:** Zemine indirme, XZ düzleminde merkezleme.
+- **Malzeme presetleri:** Plastik, mat, parlak, metalik, saydam ve kauçuk.
+- **Renk paleti:** Hazır renkler ve özel renk seçici.
+
+### Sahne ve görünüm
+- Dokunmatik orbit kontrolleri (döndür, kaydır, yakınlaştır).
+- Hazır kamera açıları: izometrik, üst, ön, sağ; seçili nesneye odaklanma.
+- Izgara ve gölge aç/kapat, görünümü sıfırlama.
+- Seçim vurgusu, nesne listesi ve görünürlük kontrolü.
+- 3B ölçüm aracı: iki nokta arasındaki mesafe ve eksen farkları.
+
+### Projeler ve çıktı
+- **Otomatik kayıt:** Tarayıcıda otomatik olarak saklanır; uygulamayı kapatıp açtığınızda kaldığınız yerden devam edersiniz.
+- **Proje dosyası:** `.eco3d` (JSON) olarak kaydetme ve açma.
+- **STL:** İkili veya ASCII; 3D baskı için.
+- **3MF:** Renk bilgisiyle birlikte modern üretim formatı.
+- **OBJ:** Yaygın ağ formatı.
+- **GLB:** İkili glTF; paylaşım ve görüntüleme için.
+- **PNG ekran görüntüsü:** Saydam arka plan ve yüksek çözünürlük seçenekleriyle.
+- **Paylaşım:** Destekleyen cihazlarda Web Share; desteklemeyenlerde dosya indirme.
+
+### İçe aktarma
+- **STL, OBJ, GLB/GLTF ve 3MF** dosyalarını içe aktarma.
+- Otomatik ölçekleme ve zemine oturtma.
+- 3MF/GLB renklerini koruma; çok parçalı modelleri ayrı nesnelere ayırma.
+- İçe aktarılan geometriler proje ve otomatik kayıtla birlikte saklanır.
+
+### Mobil ve çevrimdışı
+- Mobil öncelikli, dokunmatik dostu arayüz.
+- **PWA:** Ana ekrana eklenebilir; uygulama gibi tam ekran açılır.
+- Service worker ile çevrimdışı açılış ve CDN modülleri önbelleği.
+- Klavye kısayolları (masaüstü için).
+
+## Klavye kısayolları
+
+| Kısayol | İşlev |
+| --- | --- |
+| `W` / `E` / `R` | Taşı / Döndür / Ölçekle |
+| `M` | Ölçüm modu |
+| `G` | Izgara aç/kapat |
+| `F` | Seçili nesneye odaklan |
+| `Delete` / `Backspace` | Seçili nesneyi sil |
+| `Ctrl/⌘ + Z` | Geri al |
+| `Ctrl/⌘ + Shift + Z` veya `Ctrl/⌘ + Y` | Yinele |
+| `Ctrl/⌘ + D` | Çoğalt |
+| `Ctrl/⌘ + S` | Projeyi kaydet |
+| `Esc` | Modali / ölçümü / seçimi kapat |
+| `?` | Yardım |
 
 ## Çalıştırma
 
-Bu proje ES modülleri ve CDN üzerinden Three.js kullandığı için bir statik sunucu ile çalıştırılmalıdır (dosyayı doğrudan `file://` ile açmak çalışmayabilir).
-
-Örnek:
+Uygulama ES modülleri ve CDN üzerinden Three.js kullandığı için statik bir HTTP sunucusu ile açılmalıdır. `file://` ile doğrudan açmak çalışmayabilir.
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Sonra tarayıcıdan açın:
-
-```
-http://localhost:8080
-```
+Ardından tarayıcıdan `http://localhost:8080` adresini açın.
 
 ### Telefonda kullanma
 
-1. Bilgisayarda sunucuyu başlatın.
-2. Telefon ve bilgisayar aynı ağda olsun.
-3. Telefon tarayıcısından `http://<bilgisayar-ip>:8080` adresini açın.
+1. Uygulamayı GitHub Pages adresinden açın: https://yecmel61.github.io/eco3d/
+2. Tarayıcı menüsünden **“Ana ekrana ekle”** seçeneğini kullanın.
+3. Uygulama tam ekran, çevrimdışı destekli bir PWA olarak açılır.
 
-İsterseniz uygulamayı bir statik hosting hizmetine (GitHub Pages, Netlify vb.) yükleyerek doğrudan mobil cihazlardan da kullanabilirsiniz.
+Yerel ağda denemek için bilgisayarda sunucuyu başlatıp telefonun aynı ağdan `http://<bilgisayar-ip>:8080` adresine gitmesi yeterlidir.
 
 ## Dosya yapısı
 
-- `index.html` — Uygulama arayüzü
-- `styles.css` — Stil ve mobil düzen
-- `app.js` — 3D sahne, modelleme işlemleri ve dışa aktarma mantığı
+- `index.html` — Arayüz iskeleti ve modaller
+- `styles.css` — Mobil öncelikli stil, bileşenler ve responsive düzen
+- `app.js` — Three.js sahnesi, modelleme, içe/dışa aktarma, proje ve PWA mantığı
+- `manifest.webmanifest` — PWA manifesti
+- `sw.js` — Service worker (çevrimdışı önbellek)
+- `icons/` — PWA simgeleri
 
 ## Notlar
 
-- Dışa aktarılan birimler milimetre (mm) olarak yorumlanacak şekilde hazırlanmıştır.
-- STL formatı renk bilgisini taşımaz; renkli çıktı için 3MF tercih edilebilir.
+- Model birimleri milimetre (mm) olarak yorumlanır.
+- STL renk bilgisini taşımaz; renkli baskı için 3MF tercih edin.
+- Büyük modellerde tarayıcı otomatik kayıt sınırı aşılabilir; bu durumda projeyi `.eco3d` olarak indirmeniz önerilir.
+- 3MF ve GLB içe aktarma Three.js yükleyicileriyle yapılır; çok büyük dosyalarda işlem birkaç saniye sürebilir.
+
+## Lisans
+
+Bu proje kişisel kullanım ve deneme amaçlıdır.
