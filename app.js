@@ -2409,13 +2409,42 @@ function setCameraView(view) {
 // --------------------------------------------------
 // Model import
 // --------------------------------------------------
+function sniffImportFormat(name, buffer) {
+  const ext = fileExtension(name);
+  const supported = ['stl', 'obj', 'glb', 'gltf', '3mf', 'ply'];
+  if (supported.includes(ext)) return ext;
+
+  const bytes = new Uint8Array(buffer || []);
+  const headText = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, 512)).trim().toLowerCase();
+  if (headText.startsWith('ply')) return 'ply';
+  if (headText.startsWith('solid') && headText.includes('facet')) return 'stl';
+  if (headText.startsWith('{') && headText.includes('"asset"')) return 'gltf';
+  if (headText.startsWith('<?xml') && headText.includes('<model')) return '3mf';
+  if ((headText.startsWith('v ') || headText.startsWith('o ') || headText.startsWith('#')) && (headText.includes('\nf ') || headText.includes('\nv '))) return 'obj';
+
+  if (bytes.length >= 4) {
+    const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+    if (magic === 'glTF') return 'glb';
+    if (magic === 'PK\x03\x04') return '3mf'; // 3MF is a zip package
+  }
+
+  // Binary STL: 80-byte header + uint32 triangle count + 50*n bytes
+  if (bytes.length >= 84) {
+    const triCount = new DataView(buffer).getUint32(80, true);
+    const expected = 84 + triCount * 50;
+    if (triCount > 0 && Math.abs(expected - bytes.length) < 16) return 'stl';
+  }
+  return ext;
+}
+
 async function importModelFile(file) {
   if (!file) return;
   const name = file.name || 'model';
-  const ext = fileExtension(name);
+  const buffer = await file.arrayBuffer();
+  const ext = sniffImportFormat(name, buffer);
   const supported = ['stl', 'obj', 'glb', 'gltf', '3mf', 'ply'];
   if (!supported.includes(ext)) {
-    toast(`Desteklenmeyen format: .${ext || '?'}. Desteklenenler: STL, OBJ, GLB, GLTF, 3MF, PLY`, 'error');
+    toast(`Desteklenmeyen format: ${fileExtension(name) ? '.' + fileExtension(name) : '(uzantısız)'}. Desteklenenler: STL, OBJ, GLB, GLTF, 3MF, PLY`, 'error');
     return;
   }
 
@@ -2425,17 +2454,18 @@ async function importModelFile(file) {
 
     if (ext === 'stl') {
       const { STLLoader } = await import('three/addons/loaders/STLLoader.js');
-      const geo = new STLLoader().parse(await file.arrayBuffer());
+      const geo = new STLLoader().parse(buffer);
       if (!geo.getAttribute('normal')) geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb9c2d3, roughness: 0.45, metalness: 0.05 }));
       group = new THREE.Group();
       group.add(mesh);
     } else if (ext === 'obj') {
       const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
-      group = new OBJLoader().parse(await file.text());
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+      group = new OBJLoader().parse(text);
     } else if (ext === 'ply') {
       const { PLYLoader } = await import('three/addons/loaders/PLYLoader.js');
-      const geo = new PLYLoader().parse(await file.arrayBuffer());
+      const geo = new PLYLoader().parse(buffer);
       if (!geo.getAttribute('normal')) geo.computeVertexNormals();
       const hasColor = Boolean(geo.getAttribute('color'));
       const mat = new THREE.MeshStandardMaterial({ color: hasColor ? 0xffffff : 0xb9c2d3, vertexColors: hasColor, roughness: 0.45, metalness: 0.05 });
@@ -2443,26 +2473,35 @@ async function importModelFile(file) {
       group = new THREE.Group();
       group.add(mesh);
     } else if (ext === 'glb' || ext === 'gltf') {
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/loaders/DRACOLoader.js'),
+      ]);
       const loader = new GLTFLoader();
-      if (ext === 'gltf') {
-        const text = await file.text();
-        // .gltf with external buffers/images cannot be resolved from a single picked file.
-        if (/"uri"\s*:\s*"(?!data:)/.test(text)) {
-          throw new Error('Bu .gltf dosyası harici .bin/texture dosyalarına bağlı. Lütfen tek dosyalık .glb olarak dışa aktarın veya gömülü (embedded) .gltf kullanın.');
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+      loader.setDRACOLoader(draco);
+      try {
+        if (ext === 'gltf') {
+          const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+          // .gltf with external buffers/images cannot be resolved from a single picked file.
+          if (/\"uri\"\s*:\s*\"(?!data:)/.test(text)) {
+            throw new Error('Bu .gltf dosyası harici .bin/texture dosyalarına bağlı. Lütfen tek dosyalık .glb olarak dışa aktarın veya gömülü (embedded) .gltf kullanın.');
+          }
+          group = await new Promise((resolve, reject) => {
+            loader.parse(text, '', (gltf) => resolve(gltf.scene), reject);
+          });
+        } else {
+          group = await new Promise((resolve, reject) => {
+            loader.parse(buffer, '', (gltf) => resolve(gltf.scene), reject);
+          });
         }
-        group = await new Promise((resolve, reject) => {
-          loader.parse(text, '', (gltf) => resolve(gltf.scene), reject);
-        });
-      } else {
-        const data = await file.arrayBuffer();
-        group = await new Promise((resolve, reject) => {
-          loader.parse(data, '', (gltf) => resolve(gltf.scene), reject);
-        });
+      } finally {
+        draco.dispose();
       }
     } else if (ext === '3mf') {
       const { ThreeMFLoader } = await import('three/addons/loaders/3MFLoader.js');
-      group = new ThreeMFLoader().parse(await file.arrayBuffer());
+      group = new ThreeMFLoader().parse(buffer);
     }
 
     if (!group) throw new Error('Model okunamadı.');
