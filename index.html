@@ -183,7 +183,7 @@
           </div>
 
           <div class="toolbar-section">
-            <span class="toolbar-label">Dosya</span>
+            <span class="toolbar-label">İçe aktar</span>
             <div class="toolbar-buttons">
               <button class="tool-btn tool-btn-import" id="btn-import-tile">
                 <span class="tool-icon">
@@ -698,8 +698,8 @@
   </div>
 
   <!-- Hidden file inputs -->
-  <input type="file" id="file-import-3d" accept=".stl,.obj,.glb,.gltf,.3mf,model/stl,model/obj,model/gltf-binary,model/3mf" hidden />
-  <input type="file" id="file-open-project" accept=".eco3d,.json,application/json" hidden />
+  <input type="file" id="file-import-3d" class="sr-file-input" accept=".stl,.obj,.glb,.gltf,.3mf,.ply,.STL,.OBJ,.GLB,.GLTF,.3MF,.PLY,model/stl,model/obj,model/gltf-binary,model/gltf+json,model/3mf,application/octet-stream,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,text/plain,*/*" multiple />
+  <input type="file" id="file-open-project" class="sr-file-input" accept=".eco3d,.json,application/json,*/*" />
 
   <!-- Toasts -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>

@@ -2015,3 +2015,40 @@ p {
   line-height: 1.6;
   color: #9aa4b4;
 }
+
+/* Drag & drop */
+.viewport.dragover::after {
+  content: 'Dosyayı bırakın (STL, 3MF, OBJ, GLB, PLY, .eco3d)';
+  position: absolute;
+  inset: 10px;
+  border: 2px dashed rgba(124,140,255,0.75);
+  border-radius: 14px;
+  background: rgba(124,140,255,0.10);
+  color: #e7ebff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 20;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* Visually hidden but clickable file inputs */
+.sr-file-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 1px, 1px) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

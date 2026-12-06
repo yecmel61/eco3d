@@ -1,6 +1,6 @@
 // Eco3D Studio service worker
 // Network-first for same-origin assets, cache-first for CDN modules.
-const VERSION = 'eco3d-v2.0.0';
+const VERSION = 'eco3d-v2.1.0';
 const CACHE_NAME = `eco3d-cache-${VERSION}`;
 const CORE_ASSETS = [
   './',
@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/3MFLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/PLYLoader.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/fflate.module.js',
   'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap'
 ];

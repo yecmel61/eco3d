@@ -2411,34 +2411,55 @@ function setCameraView(view) {
 // --------------------------------------------------
 async function importModelFile(file) {
   if (!file) return;
-  const ext = fileExtension(file.name);
-  const supported = ['stl', 'obj', 'glb', 'gltf', '3mf'];
+  const name = file.name || 'model';
+  const ext = fileExtension(name);
+  const supported = ['stl', 'obj', 'glb', 'gltf', '3mf', 'ply'];
   if (!supported.includes(ext)) {
-    toast(`Desteklenmeyen format: .${ext || '?'}`, 'error');
+    toast(`Desteklenmeyen format: .${ext || '?'}. Desteklenenler: STL, OBJ, GLB, GLTF, 3MF, PLY`, 'error');
     return;
   }
 
-  showLoading(`${file.name} içe aktarılıyor…`);
+  showLoading(`${name} içe aktarılıyor…`);
   try {
     let group = null;
 
     if (ext === 'stl') {
       const { STLLoader } = await import('three/addons/loaders/STLLoader.js');
       const geo = new STLLoader().parse(await file.arrayBuffer());
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+      if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb9c2d3, roughness: 0.45, metalness: 0.05 }));
       group = new THREE.Group();
       group.add(mesh);
     } else if (ext === 'obj') {
       const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
       group = new OBJLoader().parse(await file.text());
+    } else if (ext === 'ply') {
+      const { PLYLoader } = await import('three/addons/loaders/PLYLoader.js');
+      const geo = new PLYLoader().parse(await file.arrayBuffer());
+      if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+      const hasColor = Boolean(geo.getAttribute('color'));
+      const mat = new THREE.MeshStandardMaterial({ color: hasColor ? 0xffffff : 0xb9c2d3, vertexColors: hasColor, roughness: 0.45, metalness: 0.05 });
+      const mesh = new THREE.Mesh(geo, mat);
+      group = new THREE.Group();
+      group.add(mesh);
     } else if (ext === 'glb' || ext === 'gltf') {
       const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
       const loader = new GLTFLoader();
-      const data = ext === 'gltf' ? await file.text() : await file.arrayBuffer();
-      group = await new Promise((resolve, reject) => {
-        loader.parse(data, '', (gltf) => resolve(gltf.scene), reject);
-      });
+      if (ext === 'gltf') {
+        const text = await file.text();
+        // .gltf with external buffers/images cannot be resolved from a single picked file.
+        if (/"uri"\s*:\s*"(?!data:)/.test(text)) {
+          throw new Error('Bu .gltf dosyası harici .bin/texture dosyalarına bağlı. Lütfen tek dosyalık .glb olarak dışa aktarın veya gömülü (embedded) .gltf kullanın.');
+        }
+        group = await new Promise((resolve, reject) => {
+          loader.parse(text, '', (gltf) => resolve(gltf.scene), reject);
+        });
+      } else {
+        const data = await file.arrayBuffer();
+        group = await new Promise((resolve, reject) => {
+          loader.parse(data, '', (gltf) => resolve(gltf.scene), reject);
+        });
+      }
     } else if (ext === '3mf') {
       const { ThreeMFLoader } = await import('three/addons/loaders/3MFLoader.js');
       group = new ThreeMFLoader().parse(await file.arrayBuffer());
@@ -2859,9 +2880,11 @@ function bindUI() {
   $('btn-open-project').addEventListener('click', triggerProject);
 
   importInput.addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (file) await importModelFile(file);
+    for (const file of files) {
+      await importModelFile(file);
+    }
   });
   projectInput.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -2963,6 +2986,36 @@ function bindUI() {
 
   // Prevent context menu on canvas (orbit uses right drag)
   renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Drag & drop import / project open
+  const viewportEl = $('viewport');
+  const setDrag = (on) => viewportEl.classList.toggle('dragover', on);
+  ['dragenter', 'dragover'].forEach((evt) => {
+    viewportEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      setDrag(true);
+    });
+  });
+  ['dragleave', 'dragend'].forEach((evt) => {
+    viewportEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      setDrag(false);
+    });
+  });
+  viewportEl.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    setDrag(false);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length === 0) return;
+    for (const file of files) {
+      const ext = fileExtension(file.name);
+      if (ext === 'eco3d' || ext === 'json') {
+        await openProjectFile(file);
+      } else {
+        await importModelFile(file);
+      }
+    }
+  });
 }
 
 function resetView() {
