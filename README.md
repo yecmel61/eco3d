@@ -34,9 +34,12 @@ Telefonunuzdan ve tabletinizden 3D modellemenizi sağlayan, dokunmatik öncelikl
 - **Paylaşım:** Destekleyen cihazlarda Web Share; desteklemeyenlerde dosya indirme.
 
 ### İçe aktarma
-- **STL, OBJ, GLB/GLTF ve 3MF** dosyalarını içe aktarma.
+- **STL, OBJ, GLB/GLTF, 3MF ve PLY** dosyalarını içe aktarma (çoklu dosya seçilebilir).
+- Dosya uzantısı eksik/yanlış olsa bile içerik türünü (magic bytes) algılama denemesi.
+- Sürükle-bırak ile içe aktarma (destekleyen tarayıcılarda).
+- Draco sıkıştırmalı GLB/GLTF desteği.
 - Otomatik ölçekleme ve zemine oturtma.
-- 3MF/GLB renklerini koruma; çok parçalı modelleri ayrı nesnelere ayırma.
+- 3MF/GLB/PLY renklerini mümkün olduğunca koruma; çok parçalı modelleri ayrı nesnelere ayırma.
 - İçe aktarılan geometriler proje ve otomatik kayıtla birlikte saklanır.
 
 ### Mobil ve çevrimdışı
@@ -93,7 +96,8 @@ Yerel ağda denemek için bilgisayarda sunucuyu başlatıp telefonun aynı ağda
 - Model birimleri milimetre (mm) olarak yorumlanır.
 - STL renk bilgisini taşımaz; renkli baskı için 3MF tercih edin.
 - Büyük modellerde tarayıcı otomatik kayıt sınırı aşılabilir; bu durumda projeyi `.eco3d` olarak indirmeniz önerilir.
-- 3MF ve GLB içe aktarma Three.js yükleyicileriyle yapılır; çok büyük dosyalarda işlem birkaç saniye sürebilir.
+- 3MF/GLB/GLTF içe aktarma Three.js yükleyicileriyle yapılır; çok büyük dosyalarda işlem birkaç saniye sürebilir.
+- Harici `.bin`/texture dosyasına bağlı `.gltf` dosyaları tek dosya olarak seçildiğinde açılamaz; bunun yerine `.glb` veya gömülü (embedded) `.gltf` kullanın.
 
 ## Lisans
 

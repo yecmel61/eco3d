@@ -2038,7 +2038,7 @@ p {
   -webkit-backdrop-filter: blur(2px);
 }
 
-/* Visually hidden but clickable file inputs */
+/* Visually hidden but programmatically clickable file inputs */
 .sr-file-input {
   position: absolute !important;
   width: 1px !important;
@@ -2050,5 +2050,4 @@ p {
   white-space: nowrap !important;
   border: 0 !important;
   opacity: 0 !important;
-  pointer-events: none !important;
 }
