@@ -1,6 +1,6 @@
 // Eco3D Studio service worker
 // Network-first for same-origin assets, cache-first for CDN modules.
-const VERSION = 'eco3d-v2.1.0';
+const VERSION = 'eco3d-v2.2.0';
 const CACHE_NAME = `eco3d-cache-${VERSION}`;
 const CORE_ASSETS = [
   './',

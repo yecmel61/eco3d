@@ -1339,6 +1339,40 @@ p {
   display: none !important;
 }
 
+.buildplate-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  color: #cfd6e2;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.buildplate-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7f8a9b;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(127,138,155,0.12);
+}
+.buildplate-status.ok .buildplate-dot {
+  background: #63d38a;
+  box-shadow: 0 0 0 3px rgba(99,211,138,0.12);
+}
+.buildplate-status.warn .buildplate-dot {
+  background: #ffb86b;
+  box-shadow: 0 0 0 3px rgba(255,184,107,0.12);
+}
+.buildplate-status.error .buildplate-dot {
+  background: #f06a6a;
+  box-shadow: 0 0 0 3px rgba(240,106,106,0.12);
+}
+
 .brand-studio {
   color: var(--accent);
   font-weight: 600;

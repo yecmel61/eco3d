@@ -22,6 +22,7 @@ Telefonunuzdan ve tabletinizden 3D modellemenizi sağlayan, dokunmatik öncelikl
 - Izgara ve gölge aç/kapat, görünümü sıfırlama.
 - Seçim vurgusu, nesne listesi ve görünürlük kontrolü.
 - 3B ölçüm aracı: iki nokta arasındaki mesafe ve eksen farkları.
+- **Yazıcı tablası:** Yazıcı presetine göre tabla/hacim sınırı (örn. AD5X 220×220×220 mm), özel ölçü desteği, tabla dışı uyarısı ve “tabla içine sığdır”. 
 
 ### Projeler ve çıktı
 - **Otomatik kayıt:** Tarayıcıda otomatik olarak saklanır; uygulamayı kapatıp açtığınızda kaldığınız yerden devam edersiniz.
@@ -95,6 +96,7 @@ Yerel ağda denemek için bilgisayarda sunucuyu başlatıp telefonun aynı ağda
 
 - Model birimleri milimetre (mm) olarak yorumlanır.
 - STL renk bilgisini taşımaz; renkli baskı için 3MF tercih edin.
+- Yazıcı tablası görsel bir referanstır; dilimleyicideki gerçek yazdırılabilir alan/sınırlar yazıcı profiline göre küçük farklılık gösterebilir.
 - Büyük modellerde tarayıcı otomatik kayıt sınırı aşılabilir; bu durumda projeyi `.eco3d` olarak indirmeniz önerilir.
 - 3MF/GLB/GLTF içe aktarma Three.js yükleyicileriyle yapılır; çok büyük dosyalarda işlem birkaç saniye sürebilir.
 - Harici `.bin`/texture dosyasına bağlı `.gltf` dosyaları tek dosya olarak seçildiğinde açılamaz; bunun yerine `.glb` veya gömülü (embedded) `.gltf` kullanın.

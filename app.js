@@ -137,6 +137,7 @@ const state = {
   gizmoMode: 'translate',
   snapEnabled: false,
   sceneSettings: { density: 1.24, shadows: true },
+  buildPlate: { enabled: true, preset: 'ad5x', width: 220, depth: 220, height: 220 },
   measure: { active: false, points: [], result: null },
   autosaveTimer: null,
   autosaveWarned: false,
@@ -152,6 +153,16 @@ const MATERIAL_PRESETS = {
   metal: { label: 'Metalik', roughness: 0.24, metalness: 0.92, opacity: 1, transparent: false },
   glass: { label: 'Saydam', roughness: 0.06, metalness: 0.0, opacity: 0.38, transparent: true },
   rubber: { label: 'Kauçuk', roughness: 0.95, metalness: 0.0, opacity: 1, transparent: false },
+};
+
+const PRINTER_PRESETS = {
+  ad5x: { label: 'Flashforge Adventurer 5M / AD5X', width: 220, depth: 220, height: 220 },
+  a1mini: { label: 'Bambu Lab A1 mini', width: 180, depth: 180, height: 180 },
+  bambu256: { label: 'Bambu Lab A1 / P1 / X1', width: 256, depth: 256, height: 256 },
+  ender3: { label: 'Creality Ender 3 / K1', width: 220, depth: 220, height: 250 },
+  prusa_mk4: { label: 'Prusa MK4', width: 250, depth: 210, height: 220 },
+  kobra2: { label: 'Anycubic Kobra 2', width: 220, depth: 220, height: 250 },
+  custom: { label: 'Özel', width: 220, depth: 220, height: 220 },
 };
 
 // --------------------------------------------------
@@ -215,6 +226,7 @@ gizmo.addEventListener('dragging-changed', (event) => {
 gizmo.addEventListener('objectChange', () => {
   syncPropertiesPanel();
   scheduleMetrics();
+  updateBuildPlateStatus();
 });
 
 // Lights
@@ -251,6 +263,314 @@ ground.position.y = 0;
 ground.receiveShadow = true;
 ground.name = '__ground__';
 scene.add(ground);
+
+// --------------------------------------------------
+// Build plate / printer volume
+// --------------------------------------------------
+const buildPlateGroup = new THREE.Group();
+buildPlateGroup.name = 'buildPlate';
+scene.add(buildPlateGroup);
+
+function normalizeBuildPlate(raw = {}) {
+  const preset = Object.prototype.hasOwnProperty.call(PRINTER_PRESETS, raw.preset) ? raw.preset : 'ad5x';
+  const base = PRINTER_PRESETS[preset] || PRINTER_PRESETS.ad5x;
+  const pick = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? clamp(n, 50, 1000) : fallback;
+  };
+  const width = pick(raw.width, base.width);
+  const depth = pick(raw.depth, base.depth);
+  const height = pick(raw.height, base.height);
+  return {
+    enabled: raw.enabled !== false,
+    preset,
+    width,
+    depth,
+    height,
+  };
+}
+
+function getBuildPlate() {
+  return normalizeBuildPlate(state.buildPlate);
+}
+
+function clearBuildPlate() {
+  while (buildPlateGroup.children.length) {
+    const child = buildPlateGroup.children[0];
+    buildPlateGroup.remove(child);
+    if (child.geometry) child.geometry.dispose();
+    if (child.material) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      }
+    }
+  }
+}
+
+function makeBuildPlateLabel(text) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(17, 22, 31, 0.72)';
+  ctx.strokeStyle = 'rgba(126, 200, 255, 0.55)';
+  ctx.lineWidth = 3;
+  const r = 18;
+  const x = 8, y = 8, w = canvas.width - 16, h = canvas.height - 16;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d8efff';
+  ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.userData.isBuildPlateLabel = true;
+  return sprite;
+}
+
+function rebuildBuildPlate() {
+  clearBuildPlate();
+  const bp = getBuildPlate();
+  state.buildPlate = bp;
+  buildPlateGroup.visible = bp.enabled;
+  if (!bp.enabled) {
+    updateBuildPlateStatus();
+    return;
+  }
+
+  const w = bp.width;
+  const d = bp.depth;
+  const h = bp.height;
+
+  // Surface
+  const surfaceGeo = new THREE.PlaneGeometry(w, d);
+  const surfaceMat = new THREE.MeshBasicMaterial({
+    color: 0x7ec8ff,
+    transparent: true,
+    opacity: 0.045,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const surface = new THREE.Mesh(surfaceGeo, surfaceMat);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = 0.02;
+  surface.renderOrder = 0;
+  buildPlateGroup.add(surface);
+
+  // Border on the bed
+  const borderPoints = [
+    new THREE.Vector3(-w / 2, 0.03, -d / 2),
+    new THREE.Vector3(w / 2, 0.03, -d / 2),
+    new THREE.Vector3(w / 2, 0.03, d / 2),
+    new THREE.Vector3(-w / 2, 0.03, d / 2),
+    new THREE.Vector3(-w / 2, 0.03, -d / 2),
+  ];
+  const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints);
+  const borderMat = new THREE.LineBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.85 });
+  buildPlateGroup.add(new THREE.Line(borderGeo, borderMat));
+
+  // Volume box
+  const boxGeo = new THREE.BoxGeometry(w, h, d);
+  const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+  boxGeo.dispose();
+  const edgesMat = new THREE.LineDashedMaterial({
+    color: 0x7ec8ff,
+    transparent: true,
+    opacity: 0.28,
+    dashSize: 6,
+    gapSize: 4,
+  });
+  const edges = new THREE.LineSegments(edgesGeo, edgesMat);
+  edges.computeLineDistances();
+  edges.position.y = h / 2;
+  buildPlateGroup.add(edges);
+
+  // Corner posts
+  const corners = [
+    [-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2],
+  ];
+  const postMat = new THREE.LineBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.22 });
+  for (const [cx, cz] of corners) {
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(cx, 0.03, cz),
+      new THREE.Vector3(cx, h, cz),
+    ]);
+    buildPlateGroup.add(new THREE.Line(g, postMat.clone()));
+  }
+  postMat.dispose();
+
+  // Origin cross
+  const crossMat = new THREE.LineBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.7 });
+  const crossSize = Math.min(w, d) * 0.08;
+  const c1 = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-crossSize, 0.04, 0), new THREE.Vector3(crossSize, 0.04, 0),
+  ]);
+  const c2 = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0.04, -crossSize), new THREE.Vector3(0, 0.04, crossSize),
+  ]);
+  buildPlateGroup.add(new THREE.Line(c1, crossMat));
+  buildPlateGroup.add(new THREE.Line(c2, crossMat.clone()));
+
+  // Label
+  const label = makeBuildPlateLabel(`${Math.round(w)}×${Math.round(d)}×${Math.round(h)} mm`);
+  const labelScale = Math.max(40, Math.min(90, Math.min(w, d) * 0.35));
+  label.scale.set(labelScale, labelScale * 0.375, 1);
+  label.position.set(0, 0.5, d / 2 + Math.min(18, d * 0.08));
+  buildPlateGroup.add(label);
+
+  // Keep grid sized nicely relative to bed
+  const gridSize = Math.max(200, Math.ceil(Math.max(w, d) / 50) * 50 + 100);
+  grid.scale.set(gridSize / 200, 1, gridSize / 200);
+
+  updateBuildPlateStatus();
+}
+
+function getBuildPlateBounds() {
+  const bp = getBuildPlate();
+  return {
+    minX: -bp.width / 2,
+    maxX: bp.width / 2,
+    minY: 0,
+    maxY: bp.height,
+    minZ: -bp.depth / 2,
+    maxZ: bp.depth / 2,
+    width: bp.width,
+    depth: bp.depth,
+    height: bp.height,
+  };
+}
+
+function getObjectWorldBounds(entry) {
+  entry.mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(entry.mesh);
+  if (box.isEmpty()) {
+    const p = entry.mesh.position;
+    return { minX: p.x, maxX: p.x, minY: p.y, maxY: p.y, minZ: p.z, maxZ: p.z };
+  }
+  return {
+    minX: box.min.x, maxX: box.max.x,
+    minY: box.min.y, maxY: box.max.y,
+    minZ: box.min.z, maxZ: box.max.z,
+  };
+}
+
+function updateBuildPlateStatus() {
+  const el = $('buildplate-status');
+  const text = $('buildplate-status-text');
+  if (!el || !text) return;
+  const bp = getBuildPlate();
+  el.classList.remove('ok', 'warn', 'error');
+  if (!bp.enabled) {
+    text.textContent = `Tabla sınırı gizli (${Math.round(bp.width)}×${Math.round(bp.depth)}×${Math.round(bp.height)} mm)`;
+    return;
+  }
+  const name = bp.preset && PRINTER_PRESETS[bp.preset] ? PRINTER_PRESETS[bp.preset].label : 'Özel';
+  if (state.objects.length === 0) {
+    el.classList.add('ok');
+    text.textContent = `${name}: ${Math.round(bp.width)}×${Math.round(bp.depth)}×${Math.round(bp.height)} mm tabla hazır.`;
+    return;
+  }
+  const b = getBuildPlateBounds();
+  let outside = 0;
+  const eps = 0.5;
+  for (const obj of state.objects) {
+    if (!obj.mesh.visible) continue;
+    const ob = getObjectWorldBounds(obj);
+    if (ob.minX < b.minX - eps || ob.maxX > b.maxX + eps ||
+        ob.minZ < b.minZ - eps || ob.maxZ > b.maxZ + eps ||
+        ob.minY < b.minY - eps || ob.maxY > b.maxY + eps) {
+      outside++;
+    }
+  }
+  if (outside === 0) {
+    el.classList.add('ok');
+    text.textContent = `Tüm nesneler tabla içinde (${Math.round(bp.width)}×${Math.round(bp.depth)}×${Math.round(bp.height)} mm).`;
+  } else {
+    el.classList.add('warn');
+    text.textContent = `${outside} nesne tabla sınırının dışında (${Math.round(bp.width)}×${Math.round(bp.depth)}×${Math.round(bp.height)} mm).`;
+  }
+}
+
+function setBuildPlate(patch = {}, options = {}) {
+  const merged = normalizeBuildPlate({ ...getBuildPlate(), ...patch });
+  // If preset changed to a known preset (not custom) and no explicit dimensions given, apply preset dims
+  if (patch.preset && patch.preset !== 'custom' && patch.width === undefined && patch.depth === undefined && patch.height === undefined) {
+    const p = PRINTER_PRESETS[patch.preset];
+    if (p) {
+      merged.width = p.width;
+      merged.depth = p.depth;
+      merged.height = p.height;
+    }
+  }
+  // If dimensions were manually edited, mark as custom
+  if ((patch.width !== undefined || patch.depth !== undefined || patch.height !== undefined) && !patch.preset) {
+    const p = PRINTER_PRESETS[merged.preset];
+    if (!p || p.width !== merged.width || p.depth !== merged.depth || p.height !== merged.height) {
+      merged.preset = 'custom';
+    }
+  }
+  // If preset explicitly custom, keep current numeric values
+  state.buildPlate = merged;
+  rebuildBuildPlate();
+  syncSettingsUI();
+  scheduleAutosave();
+  if (options.toast) toast(options.toast);
+}
+
+function fitSelectedToBuildPlate() {
+  const entry = getSelectedEntry();
+  if (!entry) { toast('Önce bir nesne seçin', 'error'); return; }
+  const bp = getBuildPlate();
+  if (!bp.enabled) { toast('Önce tabla sınırını açın', 'error'); return; }
+  entry.mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(entry.mesh);
+  if (box.isEmpty()) { toast('Nesne boyutu hesaplanamadı', 'error'); return; }
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const margin = 4; // mm
+  const availW = Math.max(10, bp.width - margin * 2);
+  const availD = Math.max(10, bp.depth - margin * 2);
+  const availH = Math.max(10, bp.height - margin * 2);
+  const sx = size.x > 0.001 ? availW / size.x : 1;
+  const sy = size.y > 0.001 ? availH / size.y : 1;
+  const sz = size.z > 0.001 ? availD / size.z : 1;
+  const factor = Math.min(sx, sy, sz, 1);
+  if (factor < 0.999) {
+    entry.mesh.scale.multiplyScalar(factor);
+  }
+  // center on plate and place on bed
+  entry.mesh.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(entry.mesh);
+  const center = new THREE.Vector3();
+  box2.getCenter(center);
+  entry.mesh.position.x += (0 - center.x);
+  entry.mesh.position.z += (0 - center.z);
+  entry.mesh.updateMatrixWorld(true);
+  const box3 = new THREE.Box3().setFromObject(entry.mesh);
+  entry.mesh.position.y += (0 - box3.min.y);
+  if (state.snapToGround) entry.mesh.position.y = Math.max(0, entry.mesh.position.y);
+  entry.mesh.updateMatrixWorld(true);
+  refreshOutline(entry.mesh);
+  pushHistory();
+  syncUI();
+  toast(factor < 0.999 ? 'Nesne tabla içine ölçeklendirildi ve yerleştirildi' : 'Nesne tabla içine yerleştirildi');
+}
+
 
 // Grid
 const grid = new THREE.GridHelper(400, 40, 0x5a6275, 0x2f3642);
@@ -1155,6 +1475,7 @@ function syncUI() {
   setSelectionBadge();
   updateGizmoAttachment();
   scheduleMetrics();
+  updateBuildPlateStatus();
 }
 
 function syncStats() {
@@ -1191,7 +1512,22 @@ function syncSettingsUI() {
   const densitySelect = $('density-select');
   if (document.activeElement !== densitySelect) densitySelect.value = String(state.sceneSettings.density);
 
+  const bp = getBuildPlate();
+  const bpToggle = $('setting-buildplate');
+  if (bpToggle && document.activeElement !== bpToggle) bpToggle.checked = bp.enabled;
+  const presetEl = $('printer-preset');
+  if (presetEl && document.activeElement !== presetEl) presetEl.value = bp.preset;
+  const bedX = $('bed-x');
+  const bedZ = $('bed-z');
+  const bedY = $('bed-y');
+  if (bedX && document.activeElement !== bedX) bedX.value = String(Math.round(bp.width));
+  if (bedZ && document.activeElement !== bedZ) bedZ.value = String(Math.round(bp.depth));
+  if (bedY && document.activeElement !== bedY) bedY.value = String(Math.round(bp.height));
+  const isCustom = bp.preset === 'custom';
+  [bedX, bedZ, bedY].forEach((el) => { if (el) el.disabled = !isCustom; });
+
   syncToolButtons();
+  updateBuildPlateStatus();
 }
 
 function syncToolButtons() {
@@ -2437,18 +2773,30 @@ function sniffImportFormat(name, buffer) {
   return ext;
 }
 
-async function importModelFile(file) {
-  if (!file) return;
+async function importModelFile(file, options = {}) {
+  const { silent = false, manageLoading = true } = options;
+  const result = { added: [], error: null, name: file?.name || 'model' };
+  if (!file) return result;
   const name = file.name || 'model';
-  const buffer = await file.arrayBuffer();
+  let buffer;
+  try {
+    buffer = await file.arrayBuffer();
+  } catch (err) {
+    result.error = new Error('Dosya okunamadı.');
+    if (!silent) toast('İçe aktarma başarısız: dosya okunamadı', 'error');
+    return result;
+  }
+
   const ext = sniffImportFormat(name, buffer);
   const supported = ['stl', 'obj', 'glb', 'gltf', '3mf', 'ply'];
   if (!supported.includes(ext)) {
-    toast(`Desteklenmeyen format: ${fileExtension(name) ? '.' + fileExtension(name) : '(uzantısız)'}. Desteklenenler: STL, OBJ, GLB, GLTF, 3MF, PLY`, 'error');
-    return;
+    const msg = `Desteklenmeyen format: ${fileExtension(name) ? '.' + fileExtension(name) : '(uzantısız)'}. Desteklenenler: STL, OBJ, GLB, GLTF, 3MF, PLY`;
+    result.error = new Error(msg);
+    if (!silent) toast(msg, 'error');
+    return result;
   }
 
-  showLoading(`${name} içe aktarılıyor…`);
+  if (manageLoading) showLoading(`${name} içe aktarılıyor…`);
   try {
     let group = null;
 
@@ -2485,7 +2833,7 @@ async function importModelFile(file) {
         if (ext === 'gltf') {
           const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
           // .gltf with external buffers/images cannot be resolved from a single picked file.
-          if (/\"uri\"\s*:\s*\"(?!data:)/.test(text)) {
+          if (/"uri"\s*:\s*"(?!data:)/.test(text)) {
             throw new Error('Bu .gltf dosyası harici .bin/texture dosyalarına bağlı. Lütfen tek dosyalık .glb olarak dışa aktarın veya gömülü (embedded) .gltf kullanın.');
           }
           group = await new Promise((resolve, reject) => {
@@ -2527,7 +2875,7 @@ async function importModelFile(file) {
     });
     if (meshes.length === 0) throw new Error('Modelde geometri bulunamadı.');
 
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'Model';
+    const baseName = name.replace(/\.[^.]+$/, '') || 'Model';
     const palette = ['#7c8cff', '#4ecdc4', '#f2a65a', '#f06a6a', '#6fdc8c', '#e8e8ea'];
     const added = [];
 
@@ -2563,9 +2911,9 @@ async function importModelFile(file) {
       }
       if (!color) color = palette[added.length % palette.length];
 
-      const name = meshes.length > 1 ? `${baseName} ${added.length + 1}` : baseName;
+      const partName = meshes.length > 1 ? `${baseName} ${added.length + 1}` : baseName;
       const entry = addCustomObject(geo, {
-        name,
+        name: partName,
         position: partCenter,
         baseDims: { x: partSize.x, y: partSize.y, z: partSize.z },
         color,
@@ -2573,19 +2921,66 @@ async function importModelFile(file) {
         origin: 'import',
         silent: true,
       });
+      entry.mesh.material.side = THREE.DoubleSide;
+      entry.mesh.material.needsUpdate = true;
       added.push(entry);
     }
 
     if (added.length === 0) throw new Error('Modelde kullanılabilir geometri bulunamadı.');
 
-    selectObject(added[0].id);
-    pushHistory();
-    syncUI();
-    fitEntries(added, 'current');
-    toast(`${added.length} parça içe aktarıldı`);
+    result.added = added;
+    if (!silent) {
+      selectObject(added[0].id);
+      pushHistory();
+      syncUI();
+      fitEntries(added, 'current');
+      toast(`${added.length} parça içe aktarıldı`);
+    }
+    return result;
   } catch (err) {
     console.error(err);
-    toast('İçe aktarma başarısız: ' + (err && err.message ? err.message : 'Bilinmeyen hata'), 'error');
+    result.error = err;
+    if (!silent) toast('İçe aktarma başarısız: ' + (err && err.message ? err.message : 'Bilinmeyen hata'), 'error');
+    return result;
+  } finally {
+    if (manageLoading) hideLoading();
+  }
+}
+
+async function importModelFiles(files) {
+  const list = Array.from(files || []);
+  if (list.length === 0) return;
+  if (list.length === 1) {
+    await importModelFile(list[0]);
+    return;
+  }
+
+  showLoading(`${list.length} dosya içe aktarılıyor…`);
+  const allAdded = [];
+  const errors = [];
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i];
+      showLoading(`${i + 1}/${list.length}: ${file.name || 'model'} içe aktarılıyor…`);
+      const res = await importModelFile(file, { silent: true, manageLoading: false });
+      if (res.error) errors.push(`${file.name}: ${res.error.message || 'hata'}`);
+      if (res.added?.length) allAdded.push(...res.added);
+    }
+
+    if (allAdded.length > 0) {
+      selectObject(allAdded[0].id);
+      pushHistory();
+      syncUI();
+      fitEntries(allAdded, 'current');
+    }
+
+    if (errors.length && allAdded.length) {
+      toast(`${allAdded.length} parça aktarıldı, ${errors.length} dosya başarısız`, 'error');
+    } else if (errors.length) {
+      toast(`İçe aktarma başarısız: ${errors[0]}`, 'error');
+    } else {
+      toast(`${allAdded.length} parça içe aktarıldı`);
+    }
   } finally {
     hideLoading();
   }
@@ -2630,6 +3025,7 @@ function serializeProject() {
       gridVisible: state.gridVisible,
       shadows: state.sceneSettings.shadows,
       density: state.sceneSettings.density,
+      buildPlate: getBuildPlate(),
     },
     camera: {
       position: camera.position.toArray(),
@@ -2656,6 +3052,9 @@ function applyProject(data) {
     state.sceneSettings.shadows = data.scene.shadows !== false;
     const density = Number(data.scene.density);
     state.sceneSettings.density = Number.isFinite(density) && density > 0 ? density : 1.24;
+    if (data.scene.buildPlate && typeof data.scene.buildPlate === 'object') {
+      state.buildPlate = normalizeBuildPlate(data.scene.buildPlate);
+    }
   }
 
   if (data.camera && Array.isArray(data.camera.position) && Array.isArray(data.camera.target)) {
@@ -2666,6 +3065,7 @@ function applyProject(data) {
 
   state.history = [snapshotState()];
   state.historyIndex = 0;
+  rebuildBuildPlate();
   syncUndoRedoButtons();
   syncSettingsUI();
   syncUI();
@@ -2740,10 +3140,12 @@ function newProject(confirmIfNeeded = true) {
   state.geometryStore = new Map();
   if (state.measure.active) setMeasureActive(false);
   clearMeasurement();
+  // keep build plate selection but rebuild visuals
   state.history = [];
   state.historyIndex = -1;
   pushHistory();
   resetView();
+  rebuildBuildPlate();
   syncSettingsUI();
   syncUI();
   syncMetricsNow();
@@ -2921,9 +3323,7 @@ function bindUI() {
   importInput.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    for (const file of files) {
-      await importModelFile(file);
-    }
+    await importModelFiles(files);
   });
   projectInput.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -2952,6 +3352,27 @@ function bindUI() {
     scheduleMetrics();
     scheduleAutosave();
   });
+
+  // Build plate / printer
+  const onBedDimChange = () => {
+    setBuildPlate({
+      width: Number($('bed-x').value),
+      depth: Number($('bed-z').value),
+      height: Number($('bed-y').value),
+    });
+  };
+  $('setting-buildplate').addEventListener('change', (e) => {
+    setBuildPlate({ enabled: e.target.checked });
+  });
+  $('printer-preset').addEventListener('change', (e) => {
+    setBuildPlate({ preset: e.target.value }, { toast: e.target.value === 'custom' ? 'Özel tabla ölçüsü girebilirsiniz' : undefined });
+  });
+  ['bed-x', 'bed-z', 'bed-y'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('change', onBedDimChange);
+    el.addEventListener('input', debounce(onBedDimChange, 350));
+  });
+  $('btn-fit-buildplate').addEventListener('click', fitSelectedToBuildPlate);
 
   // Export modal
   $('btn-export-close').addEventListener('click', closeExportModal);
@@ -3046,14 +3467,10 @@ function bindUI() {
     setDrag(false);
     const files = Array.from(e.dataTransfer?.files || []);
     if (files.length === 0) return;
-    for (const file of files) {
-      const ext = fileExtension(file.name);
-      if (ext === 'eco3d' || ext === 'json') {
-        await openProjectFile(file);
-      } else {
-        await importModelFile(file);
-      }
-    }
+    const projects = files.filter((f) => ['eco3d', 'json'].includes(fileExtension(f.name)));
+    const models = files.filter((f) => !['eco3d', 'json'].includes(fileExtension(f.name)));
+    for (const project of projects) await openProjectFile(project);
+    if (models.length) await importModelFiles(models);
   });
 }
 
@@ -3188,6 +3605,7 @@ function init() {
   bindPropertyInputs();
   bindUI();
   applySnapSettings();
+  rebuildBuildPlate();
   syncSettingsUI();
 
   const restored = loadAutosave();

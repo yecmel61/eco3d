@@ -370,7 +370,7 @@
             </div>
             <button class="import-button" id="btn-import-objects">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 001 1h12a1 1 0 001-1v-4"/></svg>
-              <span><strong>3D model içe aktar</strong><small>STL • OBJ • GLB • 3MF</small></span>
+              <span><strong>Model içe aktar</strong><small>STL • OBJ • GLB • 3MF</small></span>
             </button>
             <ul class="object-list" id="object-list"></ul>
             <div class="empty-state small" id="objects-empty">
@@ -406,6 +406,48 @@
                 </label>
               </div>
               <p class="field-hint">Ağırlık, dolu model ve seçili malzeme yoğunluğuna göre tahminidir. Gerçek ağırlık doluluk oranına göre değişir.</p>
+            </div>
+
+            <div class="scene-section">
+              <h3 class="section-title">Yazıcı tablası</h3>
+              <label class="toggle-row">
+                <span>Tabla sınırını göster</span>
+                <input type="checkbox" id="setting-buildplate" checked />
+              </label>
+              <div class="field-group compact-row">
+                <label class="field-label" for="printer-preset">Yazıcı / preset</label>
+                <select id="printer-preset" class="field-input field-select">
+                  <option value="ad5x" selected>Flashforge Adventurer 5M / AD5X (220×220×220)</option>
+                  <option value="a1mini">Bambu Lab A1 mini (180×180×180)</option>
+                  <option value="bambu256">Bambu Lab A1 / P1 / X1 (256×256×256)</option>
+                  <option value="ender3">Creality Ender 3 / K1 (220×220×250)</option>
+                  <option value="prusa_mk4">Prusa MK4 (250×210×220)</option>
+                  <option value="kobra2">Anycubic Kobra 2 (220×220×250)</option>
+                  <option value="custom">Özel ölçü</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">Tabla boyutu (mm)</span>
+                  <span class="field-hint inline">X • Y • Z</span>
+                </div>
+                <div class="field-row triple">
+                  <label class="mini-field"><span class="axis axis-x">X</span><input type="number" id="bed-x" class="field-input" value="220" min="50" max="1000" step="1" /></label>
+                  <label class="mini-field"><span class="axis axis-y">Y</span><input type="number" id="bed-z" class="field-input" value="220" min="50" max="1000" step="1" /></label>
+                  <label class="mini-field"><span class="axis axis-z">Z</span><input type="number" id="bed-y" class="field-input" value="220" min="50" max="1000" step="1" /></label>
+                </div>
+                <p class="field-hint">X: en, Y: derinlik, Z: yükseklik. AD5X için varsayılan 220×220×220 mm.</p>
+              </div>
+              <div class="buildplate-status" id="buildplate-status">
+                <span class="buildplate-dot" id="buildplate-dot"></span>
+                <span id="buildplate-status-text">Tabla kontrolü bekleniyor</span>
+              </div>
+              <div class="action-row">
+                <button class="btn-secondary" id="btn-fit-buildplate" title="Seçili nesneyi tabla içine sığdır">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="M8 8h8v8H8z"/></svg>
+                  <span>Tabla içine sığdır</span>
+                </button>
+              </div>
             </div>
 
             <div class="scene-section">
@@ -607,7 +649,7 @@
           </button>
           <button class="menu-item" id="menu-import">
             <span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 001 1h12a1 1 0 001-1v-4"/></svg></span>
-            <span class="menu-text"><strong>3D model içe aktar</strong><small>STL, OBJ, GLB veya 3MF</small></span>
+            <span class="menu-text"><strong>Model içe aktar</strong><small>STL, OBJ, GLB, GLTF, 3MF, PLY</small></span>
           </button>
           <button class="menu-item" id="menu-snapshot">
             <span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.5-2h5L16 6"/></svg></span>
@@ -662,6 +704,14 @@
           <ul>
             <li>Cetvel simgesine bas, model üzerinde iki noktaya dokun.</li>
             <li>Mesafe ve eksen farkları anında gösterilir.</li>
+          </ul>
+        </section>
+        <section class="help-section">
+          <h3>Yazıcı tablası</h3>
+          <ul>
+            <li>Özellikler panelinden yazıcı presetini seç (örn. AD5X 220×220×220 mm) veya özel ölçü gir.</li>
+            <li>Tabla sınırı sahnede görünür; nesneler sınır dışına taşarsa uyarı verir.</li>
+            <li><strong>Tabla içine sığdır</strong> ile seçili nesneyi otomatik ölçekler ve ortalar.</li>
           </ul>
         </section>
         <section class="help-section">
